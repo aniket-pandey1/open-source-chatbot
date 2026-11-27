@@ -1,17 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { arxivAdapter, clearArxivMemoryCache } from '../arxiv';
 import { dictionaryAdapter } from '../dictionary';
 import { RateLimitError } from '../http';
 import { openalexAdapter, reconstructOpenAlexAbstract } from '../openalex';
 import { openmeteoAdapter } from '../openmeteo';
-import { stackexchangeAdapter } from '../stackexchange';
+import { buildStackExchangeQuery, stackexchangeAdapter } from '../stackexchange';
 import { wikipediaAdapter } from '../wikipedia';
+import { parseArxivAtomXml } from '../../engine/arxivParser';
 import { executeChatTurn } from '../../engine/pipeline';
 import { DEFAULT_SETTINGS, clearAllCache } from '../../storage/db';
 import type { AdapterContext } from '../types';
 
 const baseContext: AdapterContext = {
   timeoutMs: 3000,
-  parseArxivXml: async () => [],
+  parseArxivXml: async (xml) => parseArxivAtomXml(xml),
 };
 
 afterEach(() => {
@@ -141,6 +143,42 @@ describe('Knowledge Adapters', () => {
     await expect(stackexchangeAdapter.search('react hooks', baseContext)).rejects.toBeInstanceOf(
       RateLimitError,
     );
+  });
+
+  it('builds focused Stack Exchange keywords from natural-language questions', () => {
+    expect(buildStackExchangeQuery('How to handle AbortController timeouts in TypeScript')).toBe(
+      'abortcontroller timeout typescript',
+    );
+  });
+
+  it('loads and filters pre-indexed arXiv Atom XML snapshot', async () => {
+    clearArxivMemoryCache();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        `<?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <entry>
+            <id>https://arxiv.org/abs/2005.11401</id>
+            <published>2020-05-22T00:00:00Z</published>
+            <title>Retrieval-Augmented Generation for Knowledge-Intensive NLP</title>
+            <summary>Combining parametric and non-parametric memory for NLP.</summary>
+            <author><name>Patrick Lewis</name></author>
+          </entry>
+          <entry>
+            <id>https://arxiv.org/abs/2401.00001</id>
+            <published>2024-01-01T00:00:00Z</published>
+            <title>Superconducting Qubit Calibration</title>
+            <summary>Cryogenic microwave control techniques.</summary>
+            <author><name>Jane Doe</name></author>
+          </entry>
+        </feed>`,
+        { status: 200 },
+      ),
+    );
+
+    const results = await arxivAdapter.search('retrieval augmented generation', baseContext);
+    expect(results).toHaveLength(1);
+    expect(results[0]?.title).toContain('Retrieval-Augmented Generation');
   });
 });
 

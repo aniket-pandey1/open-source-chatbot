@@ -21,6 +21,9 @@ describe('normalizeQuery', () => {
     expect(res.normalized).toBe('quantum entanglement');
     expect(res.keywords).toEqual(['quantum', 'entanglement']);
     expect(res.isFollowUp).toBe(false);
+
+    const howTo = normalizeQuery('How to handle AbortController timeouts in TypeScript');
+    expect(howTo.normalized).toBe('AbortController timeouts in TypeScript');
   });
 
   it('enriches short referential follow-ups from conversation history', () => {

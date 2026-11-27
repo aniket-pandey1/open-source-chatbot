@@ -14,7 +14,7 @@ A zero-backend, privacy-first single-page web application (SPA) that retrieves l
   - **Stack Exchange** (Programming & technical Q&A)
   - **Free Dictionary** (Word definitions, phonetics, synonyms)
   - **Open-Meteo** (Geocoding + live weather & 3-day forecasts)
-  - **arXiv** (Atom XML preprints parsed off the main thread in a Web Worker)
+  - **arXiv** (Curated Atom XML snapshot refreshed by GitHub Actions and parsed off the main thread in a Web Worker)
 - **Client-Side Intent Routing & Multi-Source Fan-Out**: Dispatches parallel `Promise.allSettled()` requests with configurable `AbortController` timeouts, HTTP 429 rate-limit detection, and graceful fallback.
 - **Two-Tier Synthesis**:
   - **Tier 1 — Fast Extractive Mode**: Instant BM25-ranked cited summaries with clickable citations and open-data license attribution.

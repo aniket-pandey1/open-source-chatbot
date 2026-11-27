@@ -3,6 +3,8 @@ name: Build and Deploy to GitHub Pages
 on:
   push:
     branches: ["main"]
+  schedule:
+    - cron: "0 6 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -32,6 +34,11 @@ jobs:
 
       - name: Typecheck and unit tests
         run: npm run typecheck && npm test
+
+      - name: Refresh curated arXiv Atom snapshot
+        run: |
+          mkdir -p public/data
+          curl -fsSL --max-time 20 "https://export.arxiv.org/api/query?search_query=all:retrieval+augmented+generation+OR+cat:cs.AI+OR+cat:cs.CL+OR+cat:cs.LG+OR+cat:quant-ph&sortBy=relevance&sortOrder=descending&max_results=60" -o public/data/arxiv-snapshot.xml.tmp && mv public/data/arxiv-snapshot.xml.tmp public/data/arxiv-snapshot.xml || echo "Using checked-in arXiv snapshot fallback"
 
       - name: Build static site
         run: npm run build

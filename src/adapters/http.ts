@@ -57,12 +57,10 @@ export interface FetchOptions {
   readonly headers?: Record<string, string>;
 }
 
-export async function fetchWithTimeout(
+async function performFetch(
   url: string,
   options: FetchOptions,
 ): Promise<Response> {
-  assertHttpsUrl(url);
-
   const controller = new AbortController();
   let timedOut = false;
 
@@ -84,23 +82,11 @@ export async function fetchWithTimeout(
   }, options.timeoutMs);
 
   try {
-    const response = await fetch(url, {
+    return await fetch(url, {
       method: 'GET',
       headers: options.headers,
       signal: controller.signal,
     });
-
-    if (response.status === 429) {
-      const retryAfter = parseRetryAfter(response.headers.get('Retry-After'));
-      throw new RateLimitError(
-        retryAfter
-          ? `Rate limited (HTTP 429). Retry after ~${retryAfter}s.`
-          : 'Rate limited by upstream API (HTTP 429).',
-        retryAfter,
-      );
-    }
-
-    return response;
   } catch (error) {
     if (timedOut) {
       throw new TimeoutError(options.timeoutMs);
@@ -110,6 +96,26 @@ export async function fetchWithTimeout(
     clearTimeout(timer);
     options.signal?.removeEventListener('abort', onExternalAbort);
   }
+}
+
+export async function fetchWithTimeout(
+  url: string,
+  options: FetchOptions,
+): Promise<Response> {
+  assertHttpsUrl(url);
+  const response = await performFetch(url, options);
+
+  if (response.status === 429) {
+    const retryAfter = parseRetryAfter(response.headers.get('Retry-After'));
+    throw new RateLimitError(
+      retryAfter
+        ? `Rate limited (HTTP 429). Retry after ~${retryAfter}s.`
+        : 'Rate limited by upstream API (HTTP 429).',
+      retryAfter,
+    );
+  }
+
+  return response;
 }
 
 export async function fetchJson<T>(
@@ -140,6 +146,17 @@ export async function fetchText(
   options: FetchOptions,
 ): Promise<string> {
   const response = await fetchWithTimeout(url, options);
+  if (!response.ok) {
+    throw new HttpStatusError(response.status, response.statusText);
+  }
+  return response.text();
+}
+
+export async function fetchSameOriginText(
+  pathOrUrl: string,
+  options: FetchOptions,
+): Promise<string> {
+  const response = await performFetch(pathOrUrl, options);
   if (!response.ok) {
     throw new HttpStatusError(response.status, response.statusText);
   }

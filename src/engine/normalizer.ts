@@ -6,6 +6,7 @@ const FILLER_PATTERNS: readonly RegExp[] = [
   /^(?:can|could|would|will)\s+you\s+(?:please\s+)?(?:tell\s+me\s+about|explain|summarize|find|look\s+up|search\s+for|describe)\s+/i,
   /^(?:please\s+)?(?:tell\s+me\s+about|explain|summarize|describe|search\s+for|look\s+up)\s+/i,
   /^(?:what\s+(?:is|are)\s+(?:the|a|an)?\s*)/i,
+  /^(?:how\s+(?:to|do\s+i|can\s+i|should\s+i)\s+(?:handle|fix|use|implement|solve|configure|make|create|write|build)?\s*)/i,
   /^(?:who\s+(?:is|was|are|were)\s+)/i,
   /^(?:where\s+(?:is|are)\s+)/i,
   /^(?:when\s+(?:was|did|is)\s+)/i,
