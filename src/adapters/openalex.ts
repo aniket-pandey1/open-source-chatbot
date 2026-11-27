@@ -106,6 +106,8 @@ export const openalexAdapter: KnowledgeAdapter = {
           ...(typeof work.cited_by_count === 'number'
             ? { citations: work.cited_by_count }
             : {}),
+          ...(venue ? { venue } : {}),
+          ...(authorSummary ? { authors: authorSummary } : {}),
         },
       });
     }

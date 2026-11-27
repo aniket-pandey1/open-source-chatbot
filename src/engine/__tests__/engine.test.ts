@@ -3,6 +3,12 @@ import { parseArxivAtomXml } from '../arxivParser';
 import { rankAndDeduplicatePassages } from '../bm25';
 import { buildFollowUpSuggestions } from '../followups';
 import {
+  buildComparisonTable,
+  extractSentencesWithNlp,
+  formatStructuredAiJsonToMarkdown,
+  StructuredAiOutputSchema,
+} from '../structurer';
+import {
   exportThreadAsJson,
   exportThreadAsMarkdown,
   formatAnswerAsPlainText,
@@ -290,5 +296,85 @@ describe('synthesizer', () => {
     expect(chips.length).toBeGreaterThan(0);
     expect(chips.length).toBeLessThanOrEqual(3);
     expect(chips.some((c) => c.includes('Analytical Engine'))).toBe(true);
+  });
+
+  it('extracts clean NLP sentences, builds academic tables, and validates structured AI JSON', () => {
+    const sentences = extractSentencesWithNlp(
+      'Dr. Lovelace collaborated with Mr. Babbage in London. She wrote the first algorithm for a machine.',
+    );
+    expect(sentences).toHaveLength(2);
+
+    const passages: RetrievedPassage[] = [
+      {
+        id: 'oa:1',
+        sourceId: 'openalex',
+        sourceName: 'OpenAlex',
+        title: 'RAG Survey',
+        snippet: 'Retrieval augmented generation improves factual accuracy across benchmarks.',
+        url: 'https://openalex.org/W1',
+        license: 'CC0',
+        metadata: { year: 2024, citations: 150 },
+      },
+      {
+        id: 'cr:1',
+        sourceId: 'crossref',
+        sourceName: 'Crossref',
+        title: 'Grounded LLMs',
+        snippet: 'Citation grounding reduces hallucination rates in enterprise QA.',
+        url: 'https://doi.org/10.1000/test',
+        license: 'CC0',
+        metadata: { year: 2025, citations: 42 },
+      },
+    ];
+
+    const table = buildComparisonTable('academic', passages, [
+      {
+        index: 1,
+        passageId: 'oa:1',
+        sourceId: 'openalex',
+        sourceName: 'OpenAlex',
+        title: 'RAG Survey',
+        url: 'https://openalex.org/W1',
+        license: 'CC0',
+      },
+      {
+        index: 2,
+        passageId: 'cr:1',
+        sourceId: 'crossref',
+        sourceName: 'Crossref',
+        title: 'Grounded LLMs',
+        url: 'https://doi.org/10.1000/test',
+        license: 'CC0',
+      },
+    ]);
+    expect(table).toContain('| Paper | Year | Citations | Source |');
+    expect(table).toContain('RAG Survey');
+
+    const parsed = StructuredAiOutputSchema.parse({
+      summary: 'Retrieval-augmented generation grounds responses in verifiable external evidence.',
+      key_points: [{ claim: 'Reduces hallucinations cleanly.', citation_indices: [1, 2] }],
+    });
+    const rendered = formatStructuredAiJsonToMarkdown(parsed, [
+      {
+        index: 1,
+        passageId: 'oa:1',
+        sourceId: 'openalex',
+        sourceName: 'OpenAlex',
+        title: 'RAG Survey',
+        url: 'https://openalex.org/W1',
+        license: 'CC0',
+      },
+    ]);
+    expect(rendered).toContain('### Summary');
+    expect(rendered).toContain('[[1]]');
+  });
+
+  it('renders KaTeX math and syntax-highlighted code blocks while keeping currency intact', () => {
+    const html = renderSafeMarkdown(
+      'Price is $100 and energy is $E = mc^2$.\n\n```ts\nconst x: number = 42;\n```',
+    );
+    expect(html).toContain('$100');
+    expect(html).toContain('katex');
+    expect(html).toContain('hljs');
   });
 });

@@ -298,7 +298,7 @@ export default function App() {
 
   const handleSubmitQuery = async (overrideText?: string) => {
     const query = (overrideText ?? input).trim();
-    if (!query || isLoading) return;
+    if (!query || isLoading || settings.enabledSources.length === 0) return;
 
     setInput('');
     if (textareaRef.current) {

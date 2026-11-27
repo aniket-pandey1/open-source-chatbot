@@ -1,4 +1,4 @@
-import type { SourceId, SourceMetadata } from '../types/knowledge';
+import type { SourceCategory, SourceId, SourceMetadata } from '../types/knowledge';
 
 export const SOURCE_CATALOG: Readonly<Record<SourceId, SourceMetadata>> = {
   wikipedia: {
@@ -41,6 +41,46 @@ export const SOURCE_CATALOG: Readonly<Record<SourceId, SourceMetadata>> = {
     homepageUrl: 'https://en.wikisource.org',
     category: 'reference',
   },
+  wiktionary: {
+    id: 'wiktionary',
+    name: 'Wiktionary',
+    shortLabel: 'Etym',
+    description: 'Word etymologies, multi-language definitions, usage notes, and lexical history.',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    homepageUrl: 'https://en.wiktionary.org',
+    category: 'reference',
+  },
+  wikiquote: {
+    id: 'wikiquote',
+    name: 'Wikiquote',
+    shortLabel: 'Quotes',
+    description: 'Verified historical quotes, proverbs, speeches, and attributed literary excerpts.',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    homepageUrl: 'https://en.wikiquote.org',
+    category: 'reference',
+  },
+  wikibooks: {
+    id: 'wikibooks',
+    name: 'Wikibooks',
+    shortLabel: 'Textbooks',
+    description: 'Open-content educational textbooks, programming manuals, and study guides.',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    homepageUrl: 'https://en.wikibooks.org',
+    category: 'books',
+  },
+  wikinews: {
+    id: 'wikinews',
+    name: 'Wikinews',
+    shortLabel: 'WikiNews',
+    description: 'Open-source collaborative news reports and documented world events.',
+    license: 'CC BY 2.5',
+    licenseUrl: 'https://creativecommons.org/licenses/by/2.5/',
+    homepageUrl: 'https://en.wikinews.org',
+    category: 'news',
+  },
   openalex: {
     id: 'openalex',
     name: 'OpenAlex',
@@ -51,6 +91,46 @@ export const SOURCE_CATALOG: Readonly<Record<SourceId, SourceMetadata>> = {
     homepageUrl: 'https://openalex.org',
     category: 'academic',
   },
+  crossref: {
+    id: 'crossref',
+    name: 'Crossref',
+    shortLabel: 'DOIs',
+    description: 'Academic DOI metadata, peer-reviewed journal articles, publishers, and citation counts.',
+    license: 'CC0 / Public Metadata',
+    licenseUrl: 'https://www.crossref.org/documentation/retrieve-metadata/rest-api/',
+    homepageUrl: 'https://www.crossref.org',
+    category: 'academic',
+  },
+  arxiv: {
+    id: 'arxiv',
+    name: 'arXiv',
+    shortLabel: 'arXiv',
+    description: 'Physics, computer science, math, and quantitative research preprints.',
+    license: 'arXiv Non-Exclusive License',
+    licenseUrl: 'https://info.arxiv.org/help/license/index.html',
+    homepageUrl: 'https://arxiv.org',
+    category: 'academic',
+  },
+  openlibrary: {
+    id: 'openlibrary',
+    name: 'Open Library',
+    shortLabel: 'Books',
+    description: 'Open catalog of books, authors, ISBNs, first publication years, and subjects.',
+    license: 'CC0 / Open Library',
+    licenseUrl: 'https://openlibrary.org/developers/api',
+    homepageUrl: 'https://openlibrary.org',
+    category: 'books',
+  },
+  gutendex: {
+    id: 'gutendex',
+    name: 'Project Gutenberg',
+    shortLabel: 'Gutenberg',
+    description: '70,000+ free public-domain classic books and literature via Gutendex.',
+    license: 'Public Domain (Gutendex)',
+    licenseUrl: 'https://www.gutenberg.org/policy/permission.html',
+    homepageUrl: 'https://www.gutenberg.org',
+    category: 'books',
+  },
   stackexchange: {
     id: 'stackexchange',
     name: 'Stack Exchange',
@@ -59,6 +139,16 @@ export const SOURCE_CATALOG: Readonly<Record<SourceId, SourceMetadata>> = {
     license: 'CC BY-SA 4.0',
     licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
     homepageUrl: 'https://stackoverflow.com',
+    category: 'developer',
+  },
+  hackernews: {
+    id: 'hackernews',
+    name: 'Hacker News',
+    shortLabel: 'HN',
+    description: 'Software engineering discussions, startups, systems architecture, and tech links.',
+    license: 'Public HN / Algolia Index',
+    licenseUrl: 'https://hn.algolia.com/api',
+    homepageUrl: 'https://news.ycombinator.com',
     category: 'developer',
   },
   dictionary: {
@@ -81,16 +171,36 @@ export const SOURCE_CATALOG: Readonly<Record<SourceId, SourceMetadata>> = {
     homepageUrl: 'https://open-meteo.com',
     category: 'live_data',
   },
-  arxiv: {
-    id: 'arxiv',
-    name: 'arXiv',
-    shortLabel: 'arXiv',
-    description: 'Physics, computer science, math, and quantitative research preprints.',
-    license: 'arXiv Non-Exclusive License',
-    licenseUrl: 'https://info.arxiv.org/help/license/index.html',
-    homepageUrl: 'https://arxiv.org',
-    category: 'academic',
+  worldbank: {
+    id: 'worldbank',
+    name: 'World Bank Data',
+    shortLabel: 'WorldBank',
+    description: 'Country GDP, population, inflation, life expectancy, and development indicators.',
+    license: 'CC BY 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    homepageUrl: 'https://data.worldbank.org',
+    category: 'live_data',
   },
+  spaceflight: {
+    id: 'spaceflight',
+    name: 'Spaceflight News',
+    shortLabel: 'Space',
+    description: 'Live aerospace, space exploration, NASA/ESA missions, and launch reporting.',
+    license: 'SNAPI Open Feed',
+    licenseUrl: 'https://api.spaceflightnewsapi.net/v4/docs/',
+    homepageUrl: 'https://spaceflightnewsapi.net',
+    category: 'news',
+  },
+};
+
+export const CATEGORY_LABELS: Readonly<Record<SourceCategory, string>> = {
+  encyclopedia: 'Encyclopedia & Travel',
+  reference: 'Reference, Quotes & Language',
+  academic: 'Academic & Research',
+  books: 'Books & Textbooks',
+  developer: 'Developer & Tech',
+  news: 'News & Space',
+  live_data: 'Live Weather & Economics',
 };
 
 export const SOURCE_PRESETS: ReadonlyArray<{
@@ -100,7 +210,7 @@ export const SOURCE_PRESETS: ReadonlyArray<{
 }> = [
   {
     id: 'all',
-    label: 'All Sources',
+    label: 'All 19 Sources',
     sources: Object.keys(SOURCE_CATALOG) as SourceId[],
   },
   {
@@ -111,16 +221,21 @@ export const SOURCE_PRESETS: ReadonlyArray<{
   {
     id: 'academic',
     label: 'Academic',
-    sources: ['openalex', 'arxiv', 'wikipedia'],
+    sources: ['openalex', 'crossref', 'arxiv', 'wikipedia'],
+  },
+  {
+    id: 'books',
+    label: 'Books',
+    sources: ['openlibrary', 'gutendex', 'wikibooks', 'wikisource'],
   },
   {
     id: 'developer',
     label: 'Developer',
-    sources: ['stackexchange', 'wikipedia', 'dictionary'],
+    sources: ['stackexchange', 'hackernews', 'wikibooks', 'wikipedia'],
   },
   {
-    id: 'travel_weather',
-    label: 'Travel & Weather',
-    sources: ['wikivoyage', 'openmeteo', 'wikipedia'],
+    id: 'live_data',
+    label: 'World Data & News',
+    sources: ['worldbank', 'openmeteo', 'spaceflight', 'wikinews', 'wikidata'],
   },
 ];

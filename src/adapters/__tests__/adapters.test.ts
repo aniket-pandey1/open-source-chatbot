@@ -1,11 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { arxivAdapter, clearArxivMemoryCache } from '../arxiv';
+import { crossrefAdapter } from '../crossref';
 import { dictionaryAdapter } from '../dictionary';
+import { gutendexAdapter } from '../gutendex';
+import { hackernewsAdapter } from '../hackernews';
 import { RateLimitError } from '../http';
 import { openalexAdapter, reconstructOpenAlexAbstract } from '../openalex';
+import { openlibraryAdapter } from '../openlibrary';
 import { openmeteoAdapter } from '../openmeteo';
+import { spaceflightAdapter } from '../spaceflight';
 import { buildStackExchangeQuery, stackexchangeAdapter } from '../stackexchange';
 import { wikipediaAdapter } from '../wikipedia';
+import { worldbankAdapter } from '../worldbank';
 import { parseArxivAtomXml } from '../../engine/arxivParser';
 import { executeChatTurn } from '../../engine/pipeline';
 import { DEFAULT_SETTINGS, clearAllCache } from '../../storage/db';
@@ -179,6 +185,168 @@ describe('Knowledge Adapters', () => {
     const results = await arxivAdapter.search('retrieval augmented generation', baseContext);
     expect(results).toHaveLength(1);
     expect(results[0]?.title).toContain('Retrieval-Augmented Generation');
+  });
+
+  it('parses Crossref, Open Library, Gutendex, Hacker News, Spaceflight, and World Bank responses', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          message: {
+            items: [
+              {
+                DOI: '10.1000/rag',
+                title: ['Grounded Synthesis'],
+                author: [{ given: 'Ada', family: 'Lovelace' }],
+                'is-referenced-by-count': 25,
+                'published-print': { 'date-parts': [[2024]] },
+              },
+            ],
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+    const cr = await crossrefAdapter.search('grounded synthesis', baseContext);
+    expect(cr[0]?.url).toContain('doi.org');
+    expect(cr[0]?.metadata?.citations).toBe(25);
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          docs: [
+            {
+              key: '/works/OL123W',
+              title: 'The Innovators',
+              author_name: ['Walter Isaacson'],
+              first_publish_year: 2014,
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const ol = await openlibraryAdapter.search('The Innovators', baseContext);
+    expect(ol[0]?.url).toBe('https://openlibrary.org/works/OL123W');
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          results: [
+            {
+              id: 84,
+              title: 'Frankenstein',
+              authors: [{ name: 'Mary Shelley' }],
+              download_count: 50000,
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const gd = await gutendexAdapter.search('Frankenstein', baseContext);
+    expect(gd[0]?.title).toBe('Frankenstein');
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          hits: [
+            {
+              objectID: '12345',
+              title: 'Show HN: Browser RAG',
+              url: 'https://example.com/rag',
+              points: 180,
+              num_comments: 42,
+              author: 'devuser',
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const hn = await hackernewsAdapter.search('Browser RAG', baseContext);
+    expect(hn[0]?.metadata?.points).toBe(180);
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          results: [
+            {
+              id: 99,
+              title: 'Artemis Mission Update',
+              url: 'https://example.com/artemis',
+              news_site: 'SpaceNews',
+              summary: 'NASA prepares lunar flight test.',
+              published_at: '2026-11-01T12:00:00Z',
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const sf = await spaceflightAdapter.search('Artemis', baseContext);
+    expect(sf[0]?.title).toBe('Artemis Mission Update');
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify([
+          { page: 1 },
+          [
+            {
+              indicator: { id: 'NY.GDP.MKTP.CD', value: 'GDP (current US$)' },
+              country: { id: 'IN', value: 'India' },
+              date: '2024',
+              value: 3910000000000,
+            },
+          ],
+        ]),
+        { status: 200 },
+      ),
+    );
+    const wb = await worldbankAdapter.search('India GDP', baseContext);
+    expect(wb[0]?.snippet).toContain('$3.91T');
+
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            { page: 1 },
+            [
+              {
+                indicator: { id: 'NY.GDP.MKTP.CD', value: 'GDP (current US$)' },
+                country: { id: 'IN', value: 'India' },
+                date: '2024',
+                value: 3910000000000,
+              },
+            ],
+          ]),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            { page: 1 },
+            [
+              {
+                indicator: { id: 'SP.POP.TOTL', value: 'Population, total' },
+                country: { id: 'IN', value: 'India' },
+                date: '2024',
+                value: 1440000000,
+              },
+            ],
+          ]),
+          { status: 200 },
+        ),
+      );
+    const wbMulti = await worldbankAdapter.search(
+      'What is the GDP and population of India?',
+      baseContext,
+    );
+    expect(wbMulti).toHaveLength(2);
+    expect(wbMulti[0]?.snippet).toContain('$3.91T');
+    expect(wbMulti[1]?.snippet).toContain('1.440B');
   });
 });
 

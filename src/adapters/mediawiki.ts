@@ -1,6 +1,7 @@
 import type { RetrievedPassage, SourceId } from '../types/knowledge';
 import { fetchJson, stripHtmlToText } from './http';
 import { SOURCE_CATALOG } from './registry';
+import type { KnowledgeAdapter } from './types';
 
 interface MediaWikiGeneratorPage {
   readonly pageid: number;
@@ -23,13 +24,25 @@ interface MediaWikiQueryResponse {
   };
 }
 
+export type MediaWikiSourceId = Extract<
+  SourceId,
+  | 'wikipedia'
+  | 'wikivoyage'
+  | 'wikisource'
+  | 'wiktionary'
+  | 'wikiquote'
+  | 'wikibooks'
+  | 'wikinews'
+>;
+
 export interface MediaWikiConfig {
-  readonly sourceId: Extract<SourceId, 'wikipedia' | 'wikivoyage' | 'wikisource'>;
+  readonly sourceId: MediaWikiSourceId;
   readonly apiEndpoint: string;
   readonly pageBaseUrl: string;
   readonly limit?: number;
   readonly exchars?: number;
   readonly fallbackToListSearch?: boolean;
+  readonly transformQuery?: (rawQuery: string) => string;
 }
 
 export async function searchMediaWiki(
@@ -41,11 +54,12 @@ export async function searchMediaWiki(
   const metadata = SOURCE_CATALOG[config.sourceId];
   const limit = config.limit ?? 4;
   const exchars = config.exchars ?? 650;
+  const effectiveQuery = config.transformQuery ? config.transformQuery(query) : query;
 
   const params = new URLSearchParams({
     action: 'query',
     generator: 'search',
-    gsrsearch: query,
+    gsrsearch: effectiveQuery,
     gsrlimit: String(limit),
     prop: 'extracts|info',
     inprop: 'url',
@@ -90,7 +104,7 @@ export async function searchMediaWiki(
     const searchParams = new URLSearchParams({
       action: 'query',
       list: 'search',
-      srsearch: query,
+      srsearch: effectiveQuery,
       srlimit: String(limit),
       format: 'json',
       origin: '*',
@@ -115,4 +129,13 @@ export async function searchMediaWiki(
   }
 
   return passages;
+}
+
+export function createMediaWikiAdapter(config: MediaWikiConfig): KnowledgeAdapter {
+  return {
+    metadata: SOURCE_CATALOG[config.sourceId],
+    async search(query, context) {
+      return searchMediaWiki(config, query, context.timeoutMs, context.signal);
+    },
+  };
 }

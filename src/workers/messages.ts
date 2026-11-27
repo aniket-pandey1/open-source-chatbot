@@ -1,4 +1,9 @@
-import type { AiProgressEvent, RetrievedPassage } from '../types/knowledge';
+import type {
+  AiEnginePreference,
+  AiProgressEvent,
+  RetrievedPassage,
+} from '../types/knowledge';
+import type { StructuredAiOutput } from '../engine/structurer';
 
 export type WorkerRequestPayload =
   | {
@@ -15,6 +20,7 @@ export type WorkerRequestPayload =
       readonly type: 'SYNTHESIZE_AI';
       readonly query: string;
       readonly passages: readonly RetrievedPassage[];
+      readonly engine: Exclude<AiEnginePreference, 'chrome'>;
       readonly modelId: string;
     };
 
@@ -40,7 +46,8 @@ export type WorkerResponse =
       readonly id: string;
       readonly type: 'SYNTHESIZE_AI_RESULT';
       readonly text: string;
-      readonly device: 'webgpu' | 'wasm';
+      readonly deviceLabel: string;
+      readonly structuredJson?: StructuredAiOutput;
     }
   | {
       readonly id: string;

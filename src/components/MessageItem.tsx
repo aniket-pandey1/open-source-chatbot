@@ -34,6 +34,10 @@ const INTENT_LABELS: Readonly<Record<IntentType, string>> = {
   developer: 'Developer Q&A',
   definition: 'Dictionary',
   weather: 'Live Weather',
+  books: 'Books & Textbooks',
+  news: 'News & Space',
+  economics: 'World Data & Economics',
+  quotes: 'Quotes & Attribution',
 };
 
 const SOURCE_DOT_COLORS: Readonly<Record<SourceId, string>> = {
@@ -41,11 +45,21 @@ const SOURCE_DOT_COLORS: Readonly<Record<SourceId, string>> = {
   wikidata: 'bg-emerald-500',
   wikivoyage: 'bg-teal-500',
   wikisource: 'bg-amber-500',
+  wiktionary: 'bg-violet-500',
+  wikiquote: 'bg-yellow-500',
+  wikibooks: 'bg-lime-500',
+  wikinews: 'bg-blue-500',
   openalex: 'bg-indigo-500',
+  crossref: 'bg-fuchsia-500',
+  arxiv: 'bg-rose-500',
+  openlibrary: 'bg-amber-600',
+  gutendex: 'bg-stone-500',
   stackexchange: 'bg-orange-500',
+  hackernews: 'bg-orange-600',
   dictionary: 'bg-purple-500',
   openmeteo: 'bg-cyan-500',
-  arxiv: 'bg-rose-500',
+  worldbank: 'bg-emerald-600',
+  spaceflight: 'bg-slate-500',
 };
 
 interface MessageItemProps {

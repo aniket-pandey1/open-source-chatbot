@@ -122,16 +122,20 @@ export const openmeteoAdapter: KnowledgeAdapter = {
         : 'Current conditions';
 
     const dailySummaries: string[] = [];
+    const structuredOutlook: string[] = [];
     const dates = forecast?.daily?.time ?? [];
     for (let i = 0; i < Math.min(3, dates.length); i += 1) {
       const date = dates[i];
       const maxT = forecast?.daily?.temperature_2m_max?.[i];
       const minT = forecast?.daily?.temperature_2m_min?.[i];
       const rainProb = forecast?.daily?.precipitation_probability_max?.[i];
+      const dayCode = forecast?.daily?.weather_code?.[i];
+      const dayCond =
+        typeof dayCode === 'number' ? (WMO_CODES[dayCode] ?? '') : '';
       if (date && maxT !== undefined && minT !== undefined) {
-        dailySummaries.push(
-          `${date}: ${minT}–${maxT}°C${rainProb !== undefined ? ` (${rainProb}% precip)` : ''}`,
-        );
+        const line = `${minT}–${maxT}°C${dayCond ? `, ${dayCond}` : ''}${rainProb !== undefined ? ` (${rainProb}% precip)` : ''}`;
+        dailySummaries.push(`${date}: ${line}`);
+        structuredOutlook.push(`${date} | ${line}`);
       }
     }
 
@@ -162,6 +166,9 @@ export const openmeteoAdapter: KnowledgeAdapter = {
       metadata: {
         temperatureC: current.temperature_2m ?? 0,
         humidityPct: current.relative_humidity_2m ?? 0,
+        ...(structuredOutlook.length > 0
+          ? { dailyOutlook: structuredOutlook.join('; ') }
+          : {}),
       },
     };
 

@@ -1,6 +1,11 @@
 import { parseArxivAtomXml } from '../engine/arxivParser';
 import { rankAndDeduplicatePassages } from '../engine/bm25';
-import type { AiProgressEvent, RetrievedPassage } from '../types/knowledge';
+import type { StructuredAiOutput } from '../engine/structurer';
+import type {
+  AiEnginePreference,
+  AiProgressEvent,
+  RetrievedPassage,
+} from '../types/knowledge';
 import type {
   WorkerRequest,
   WorkerRequestPayload,
@@ -96,7 +101,7 @@ export async function parseArxivXmlOffThread(xml: string): Promise<RetrievedPass
 export async function rankPassagesOffThread(
   query: string,
   passages: readonly RetrievedPassage[],
-  maxResults = 10,
+  maxResults = 12,
 ): Promise<RetrievedPassage[]> {
   if (typeof Worker === 'undefined') {
     return rankAndDeduplicatePassages(query, passages, { maxResults });
@@ -120,20 +125,30 @@ export async function rankPassagesOffThread(
 export async function synthesizeAiOffThread(
   query: string,
   passages: readonly RetrievedPassage[],
+  engine: Exclude<AiEnginePreference, 'chrome'>,
   modelId: string,
   onProgress?: (progress: AiProgressEvent) => void,
-): Promise<{ text: string; device: 'webgpu' | 'wasm' }> {
+): Promise<{
+  text: string;
+  deviceLabel: string;
+  structuredJson?: StructuredAiOutput;
+}> {
   const res = await dispatchToWorker(
     {
       type: 'SYNTHESIZE_AI',
       query,
       passages,
+      engine,
       modelId,
     },
     onProgress,
   );
   if (res.type === 'SYNTHESIZE_AI_RESULT') {
-    return { text: res.text, device: res.device };
+    return {
+      text: res.text,
+      deviceLabel: res.deviceLabel,
+      structuredJson: res.structuredJson,
+    };
   }
   throw new Error('Unexpected response from AI synthesis worker.');
 }

@@ -4,11 +4,12 @@ import {
   ChevronDown,
   Globe2,
   Layers,
+  Search,
   SlidersHorizontal,
   Sparkles,
   Square,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SOURCE_CATALOG, SOURCE_PRESETS } from '../adapters/registry';
 import { ALL_SOURCE_IDS } from '../storage/db';
 import type { SourceId, UserSettings } from '../types/knowledge';
@@ -31,8 +32,8 @@ function formatSourceSummary(settings: UserSettings): string {
   if (count === 0) return 'No source selected';
   if (count === ALL_SOURCE_IDS.length) {
     return settings.routingMode === 'all_enabled'
-      ? 'All 9 sources'
-      : 'Smart (All 9)';
+      ? `All ${ALL_SOURCE_IDS.length} sources`
+      : `Smart (All ${ALL_SOURCE_IDS.length})`;
   }
   if (count === 1) {
     const id = settings.enabledSources[0]!;
@@ -58,6 +59,7 @@ export function Composer({
   textareaRef,
 }: ComposerProps) {
   const [sourceMenuOpen, setSourceMenuOpen] = useState(false);
+  const [sourceFilter, setSourceFilter] = useState('');
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -77,6 +79,19 @@ export function Composer({
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [sourceMenuOpen]);
+
+  const filteredSources = useMemo(() => {
+    const q = sourceFilter.trim().toLowerCase();
+    if (!q) return ALL_SOURCE_IDS;
+    return ALL_SOURCE_IDS.filter((id) => {
+      const meta = SOURCE_CATALOG[id];
+      return (
+        meta.name.toLowerCase().includes(q) ||
+        meta.description.toLowerCase().includes(q) ||
+        meta.category.toLowerCase().includes(q)
+      );
+    });
+  }, [sourceFilter]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -119,7 +134,6 @@ export function Composer({
     onUpdateSettings({
       ...settings,
       enabledSources: next,
-      // Query all explicitly chosen sources directly
       routingMode: next.length === ALL_SOURCE_IDS.length ? settings.routingMode : 'all_enabled',
     });
   };
@@ -159,7 +173,7 @@ export function Composer({
           value={input}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
-          placeholder="Ask anything across Wikipedia, Wikidata, OpenAlex, arXiv, Stack Exchange…"
+          placeholder="Ask anything across 19 open sources (Wikipedia, OpenAlex, Crossref, World Bank, Open Library…)"
           aria-label="Ask a question"
           className="max-h-44 min-h-[40px] w-full resize-none bg-transparent px-1.5 py-1 text-[15px] leading-relaxed text-slate-900 placeholder-slate-400 focus:outline-none dark:text-[#ececec] dark:placeholder-[#9b9b9b]"
         />
@@ -188,7 +202,7 @@ export function Composer({
                 <div
                   role="dialog"
                   aria-label="Select which source answers"
-                  className={`absolute left-0 z-40 w-[320px] sm:w-[360px] rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xl dark:border-[#444] dark:bg-[#262626] ${
+                  className={`absolute left-0 z-40 w-[330px] sm:w-[390px] rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xl dark:border-[#444] dark:bg-[#262626] ${
                     centered ? 'top-full mt-2' : 'bottom-full mb-2'
                   }`}
                 >
@@ -210,7 +224,7 @@ export function Composer({
                       <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1 text-xs font-semibold text-slate-900 dark:text-[#ececec]">
-                          <span>Use All 9</span>
+                          <span>Use All {ALL_SOURCE_IDS.length}</span>
                           {isUsingAllSources && (
                             <Check className="h-3 w-3 text-sky-600 dark:text-sky-400" aria-hidden="true" />
                           )}
@@ -259,9 +273,22 @@ export function Composer({
                     ))}
                   </div>
 
+                  {/* Quick filter */}
+                  <div className="mt-2 flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs dark:border-[#3a3a3a] dark:bg-[#1f1f1f]">
+                    <Search className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                    <input
+                      type="search"
+                      value={sourceFilter}
+                      onChange={(e) => setSourceFilter(e.target.value)}
+                      placeholder="Filter 19 sources…"
+                      aria-label="Filter knowledge sources"
+                      className="w-full bg-transparent text-xs text-slate-800 placeholder-slate-400 focus:outline-none dark:text-[#ececec] dark:placeholder-[#888]"
+                    />
+                  </div>
+
                   {/* Individual Source Picker */}
-                  <div className="mt-2.5 max-h-56 space-y-1 overflow-y-auto border-t border-slate-100 pt-2 dark:border-[#383838]">
-                    {ALL_SOURCE_IDS.map((id) => {
+                  <div className="mt-2 max-h-56 space-y-1 overflow-y-auto border-t border-slate-100 pt-2 dark:border-[#383838]">
+                    {filteredSources.map((id) => {
                       const meta = SOURCE_CATALOG[id];
                       const checked = settings.enabledSources.includes(id);
                       const isOnlyThis =
@@ -318,7 +345,7 @@ export function Composer({
                       className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100 dark:text-[#b8b8b8] dark:hover:bg-[#333]"
                     >
                       <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
-                      Timeout & Cache Settings
+                      Engine & Cache Settings
                     </button>
                     <button
                       type="button"
@@ -332,12 +359,11 @@ export function Composer({
               )}
             </div>
 
-            {/* One-click toggle to switch directly to All Sources or Smart Auto */}
             {!isUsingAllSources ? (
               <button
                 type="button"
                 onClick={() => selectAllSources('all_enabled')}
-                title="Query all 9 knowledge sources for the next question"
+                title={`Query all ${ALL_SOURCE_IDS.length} knowledge sources for the next question`}
                 className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-sky-400 hover:bg-sky-50 hover:text-sky-800 focus-visible:outline-2 focus-visible:outline-sky-600 dark:border-[#454545] dark:bg-[#383838] dark:text-[#d4d4d4] dark:hover:border-sky-500 dark:hover:text-sky-300"
               >
                 <Layers className="h-3 w-3" aria-hidden="true" />
@@ -351,7 +377,7 @@ export function Composer({
                 className="inline-flex items-center gap-1 rounded-full border border-sky-300 bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-800 transition hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-sky-600 dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-300 dark:hover:bg-sky-900/50"
               >
                 <Sparkles className="h-3 w-3" aria-hidden="true" />
-                <span>All 9 active</span>
+                <span>All {ALL_SOURCE_IDS.length} active</span>
               </button>
             )}
           </div>
@@ -378,14 +404,14 @@ export function Composer({
         </div>
       </div>
 
-      {!centered && (
+      {(!centered || settings.enabledSources.length === 0) && (
         <div className="mt-1.5 flex items-center justify-between px-2 text-[11px] text-slate-400 dark:text-[#8e8e8e]">
           <span>
             {settings.enabledSources.length === 0
               ? 'Select at least one source above to send a question'
               : 'Enter to send · Shift+Enter for new line'}
           </span>
-          <span>Open-source live answers · Verify via inline citations</span>
+          <span>Open-source live answers · Structured synthesis + citations</span>
         </div>
       )}
     </form>

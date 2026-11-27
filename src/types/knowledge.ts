@@ -3,11 +3,21 @@ export type SourceId =
   | 'wikidata'
   | 'wikivoyage'
   | 'wikisource'
+  | 'wiktionary'
+  | 'wikiquote'
+  | 'wikibooks'
+  | 'wikinews'
   | 'openalex'
+  | 'crossref'
+  | 'arxiv'
+  | 'openlibrary'
+  | 'gutendex'
   | 'stackexchange'
+  | 'hackernews'
   | 'dictionary'
   | 'openmeteo'
-  | 'arxiv';
+  | 'worldbank'
+  | 'spaceflight';
 
 export type IntentType =
   | 'general'
@@ -17,13 +27,28 @@ export type IntentType =
   | 'academic'
   | 'developer'
   | 'definition'
-  | 'weather';
+  | 'weather'
+  | 'books'
+  | 'news'
+  | 'economics'
+  | 'quotes';
 
 export type SynthesisMode = 'extractive' | 'ai';
+
+export type AiEnginePreference = 'auto' | 'chrome' | 'webllm' | 'transformers';
 
 export type RoutingMode = 'auto' | 'all_enabled';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
+
+export type SourceCategory =
+  | 'encyclopedia'
+  | 'reference'
+  | 'academic'
+  | 'books'
+  | 'developer'
+  | 'news'
+  | 'live_data';
 
 export interface SourceMetadata {
   readonly id: SourceId;
@@ -33,7 +58,7 @@ export interface SourceMetadata {
   readonly license: string;
   readonly licenseUrl: string;
   readonly homepageUrl: string;
-  readonly category: 'encyclopedia' | 'reference' | 'academic' | 'developer' | 'live_data';
+  readonly category: SourceCategory;
 }
 
 export interface RetrievedPassage {
@@ -102,6 +127,7 @@ export interface UserSettings {
   readonly enabledSources: readonly SourceId[];
   readonly routingMode: RoutingMode;
   readonly synthesisMode: SynthesisMode;
+  readonly aiEngine: AiEnginePreference;
   readonly aiModelId: string;
   readonly timeoutMs: number;
   readonly cacheTtlMs: number;

@@ -16,6 +16,10 @@ import {
   rankPassagesOffThread,
   synthesizeAiOffThread,
 } from '../workers/workerClient';
+import {
+  detectChromeBuiltInAi,
+  synthesizeWithChromeBuiltInAi,
+} from './chromeAi';
 import { normalizeQuery } from './normalizer';
 import { classifyAndRoute } from './router';
 import {
@@ -148,7 +152,7 @@ export async function executeChatTurn(
         intent: routing.intent,
         modeUsed: 'extractive',
         content:
-          'No knowledge sources are currently enabled. Enable at least one open-knowledge source in **Source Controls** to search.',
+          'No knowledge sources are currently enabled. Select at least one open-knowledge source to search.',
         citations: [],
         passages: [],
         sourceStatuses: [],
@@ -157,7 +161,9 @@ export async function executeChatTurn(
   }
 
   callbacks.onStageChange?.(
-    `Querying ${routing.selectedSources.map((s) => SOURCE_CATALOG[s].name).join(', ')}…`,
+    routing.selectedSources.length <= 4
+      ? `Querying ${routing.selectedSources.map((s) => SOURCE_CATALOG[s].name).join(', ')}…`
+      : `Querying ${routing.selectedSources.length} open-knowledge sources concurrently…`,
   );
 
   const settled = await Promise.allSettled(
@@ -182,7 +188,6 @@ export async function executeChatTurn(
     }
   }
 
-  // Adaptive fallback to Wikipedia if auto-routed sources returned nothing and Wikipedia is enabled
   if (
     collectedPassages.length === 0 &&
     settings.routingMode === 'auto' &&
@@ -202,36 +207,64 @@ export async function executeChatTurn(
     statuses.push(fallbackRes.status);
   }
 
-  callbacks.onStageChange?.('Ranking and deduplicating passages…');
+  callbacks.onStageChange?.('Ranking and clustering sentences via BM25 + NLP…');
   const rankedPassages = await rankPassagesOffThread(
     normalized.searchQuery,
     collectedPassages,
-    10,
+    12,
   );
 
   let modeUsed: SynthesisMode = settings.synthesisMode;
   let fallbackNotice: string | undefined;
-  let finalAnswer: { content: string; citations: ReturnType<typeof synthesizeExtractiveAnswer>['citations'] };
+  let finalAnswer: {
+    content: string;
+    citations: ReturnType<typeof synthesizeExtractiveAnswer>['citations'];
+  };
 
   if (settings.synthesisMode === 'ai' && rankedPassages.length > 0) {
-    callbacks.onStageChange?.('Running local in-browser AI synthesis…');
     try {
-      const aiRes = await synthesizeAiOffThread(
-        normalized.raw,
-        rankedPassages,
-        settings.aiModelId,
-        callbacks.onAiProgress,
-      );
-      finalAnswer = formatAiSynthesizedAnswer(
-        aiRes.text,
-        rankedPassages,
-        aiRes.device,
-      );
+      const engineChoice = settings.aiEngine ?? 'auto';
+      const chromeReady =
+        engineChoice === 'chrome' ||
+        (engineChoice === 'auto' && (await detectChromeBuiltInAi()));
+
+      if (chromeReady) {
+        callbacks.onStageChange?.('Synthesizing via Chrome Built-in AI…');
+        const chromeText = await synthesizeWithChromeBuiltInAi(
+          normalized.raw,
+          rankedPassages,
+        );
+        finalAnswer = formatAiSynthesizedAnswer(
+          chromeText,
+          rankedPassages,
+          'Chrome Built-in AI',
+        );
+      } else {
+        const workerEngine = engineChoice === 'webllm' ? 'webllm' : 'transformers';
+        callbacks.onStageChange?.(
+          workerEngine === 'webllm'
+            ? 'Synthesizing structured JSON via WebLLM (WebGPU)…'
+            : 'Running local Transformers.js synthesis…',
+        );
+        const aiRes = await synthesizeAiOffThread(
+          normalized.raw,
+          rankedPassages,
+          workerEngine,
+          settings.aiModelId,
+          callbacks.onAiProgress,
+        );
+        finalAnswer = formatAiSynthesizedAnswer(
+          aiRes.text,
+          rankedPassages,
+          aiRes.deviceLabel,
+          aiRes.structuredJson,
+        );
+      }
     } catch (error) {
       modeUsed = 'extractive';
       const reason =
         error instanceof Error ? error.message : 'In-browser model execution unavailable';
-      fallbackNotice = `In-Browser AI fallback: ${reason}. Showing Fast Extractive cited synthesis instead.`;
+      fallbackNotice = `In-Browser AI fallback: ${reason}. Showing Fast Structured Extractive synthesis instead.`;
       finalAnswer = synthesizeExtractiveAnswer(
         normalized.raw,
         routing.intent,

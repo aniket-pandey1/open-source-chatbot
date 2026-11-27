@@ -1,9 +1,10 @@
 import {
-  BookA,
+  BookOpenText,
   CloudSun,
-  Compass,
   Globe2,
   GraduationCap,
+  Landmark,
+  Rocket,
   Terminal,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -13,46 +14,39 @@ import { SourceBadge } from './SourceBadge';
 interface StarterPrompt {
   readonly label: string;
   readonly prompt: string;
-  readonly category: string;
   readonly icon: typeof Globe2;
 }
 
 const STARTER_PROMPTS: readonly StarterPrompt[] = [
   {
-    label: 'Encyclopedia',
-    prompt: 'Tell me about Ada Lovelace and her contributions to computing',
-    category: 'Wikipedia + Wikidata',
-    icon: Globe2,
-  },
-  {
     label: 'Scholarly Research',
     prompt: 'Research papers on retrieval augmented generation',
-    category: 'OpenAlex + arXiv',
     icon: GraduationCap,
   },
   {
-    label: 'Developer Q&A',
+    label: 'World Economics',
+    prompt: 'What is the GDP and population of India?',
+    icon: Landmark,
+  },
+  {
+    label: 'Books & Classics',
+    prompt: 'Books about artificial intelligence and Alan Turing',
+    icon: BookOpenText,
+  },
+  {
+    label: 'Developer & Tech',
     prompt: 'How to handle AbortController timeouts in TypeScript',
-    category: 'Stack Exchange',
     icon: Terminal,
   },
   {
-    label: 'Dictionary',
-    prompt: 'Define serendipity',
-    category: 'Free Dictionary',
-    icon: BookA,
+    label: 'Space & Science News',
+    prompt: 'Latest NASA Artemis and SpaceX launch news',
+    icon: Rocket,
   },
   {
     label: 'Live Weather',
     prompt: 'What is the weather forecast in Tokyo today?',
-    category: 'Open-Meteo',
     icon: CloudSun,
-  },
-  {
-    label: 'Travel Guide',
-    prompt: 'Travel guide to Kyoto attractions and transit',
-    category: 'Wikivoyage',
-    icon: Compass,
   },
 ];
 
@@ -67,16 +61,16 @@ export function WelcomeScreen({
     <div className="mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center py-8 text-center">
       <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 dark:border-[#383838] dark:bg-[#2a2a2a] dark:text-[#cccccc]">
         <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
-        100% Browser-Native · Zero Backend · Cited Open Knowledge
+        19 Open Sources · NLP Structured Answers · Zero Backend
       </div>
 
       <h2 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-[32px] dark:text-[#ececec]">
         What would you like to explore?
       </h2>
 
-      <p className="mt-2 max-w-lg text-sm text-slate-500 dark:text-[#a0a0a0]">
-        Parallel search across 9 open-knowledge sources, ranked locally via BM25 with clickable
-        citations.
+      <p className="mt-2 max-w-xl text-sm text-slate-500 dark:text-[#a0a0a0]">
+        Fetches live CORS-enabled public knowledge, extracts key sentences with NLP, builds
+        structured tables, and renders math & code cleanly.
       </p>
 
       {/* Centered ChatGPT-style Composer */}

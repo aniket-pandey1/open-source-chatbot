@@ -1,5 +1,9 @@
 import { parseArxivAtomXml } from '../engine/arxivParser';
 import { rankAndDeduplicatePassages } from '../engine/bm25';
+import {
+  STRUCTURED_AI_JSON_SCHEMA,
+  StructuredAiOutputSchema,
+} from '../engine/structurer';
 import type { AiProgressEvent, RetrievedPassage } from '../types/knowledge';
 import type { WorkerRequest, WorkerResponse } from './messages';
 
@@ -8,9 +12,48 @@ type TextGeneratorFn = (
   options: Record<string, unknown>,
 ) => Promise<Array<{ generated_text?: Array<{ role?: string; content?: string }> | string }>>;
 
+interface TransformersRuntime {
+  env: {
+    allowLocalModels: boolean;
+    useBrowserCache: boolean;
+  };
+  pipeline: (
+    task: 'text-generation',
+    model: string,
+    options: Record<string, unknown>,
+  ) => Promise<TextGeneratorFn>;
+}
+
+interface WebLlmEngine {
+  chat: {
+    completions: {
+      create(options: Record<string, unknown>): Promise<{
+        choices?: Array<{ message?: { content?: string | null } }>;
+      }>;
+    };
+  };
+}
+
+interface WebLlmModule {
+  CreateMLCEngine: (
+    model: string,
+    options?: {
+      initProgressCallback?: (report: { text?: string; progress?: number }) => void;
+    },
+  ) => Promise<WebLlmEngine>;
+}
+
+const TRANSFORMERS_CDN_URL =
+  'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0/+esm';
+const WEBLLM_CDN_URL = 'https://esm.run/@mlc-ai/web-llm';
+const DEFAULT_WEBLLM_MODEL = 'Llama-3.2-1B-Instruct-q4f16_1-MLC';
+
 let cachedModelId: string | null = null;
 let cachedDevice: 'webgpu' | 'wasm' = 'wasm';
 let cachedPipelinePromise: Promise<TextGeneratorFn> | null = null;
+
+let cachedWebLlmModel: string | null = null;
+let cachedWebLlmPromise: Promise<WebLlmEngine> | null = null;
 
 async function pickComputeDevice(): Promise<'webgpu' | 'wasm'> {
   try {
@@ -27,22 +70,7 @@ async function pickComputeDevice(): Promise<'webgpu' | 'wasm'> {
   return 'wasm';
 }
 
-interface TransformersRuntime {
-  env: {
-    allowLocalModels: boolean;
-    useBrowserCache: boolean;
-  };
-  pipeline: (
-    task: 'text-generation',
-    model: string,
-    options: Record<string, unknown>,
-  ) => Promise<TextGeneratorFn>;
-}
-
-const TRANSFORMERS_CDN_URL =
-  'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0/+esm';
-
-async function getGeneratorPipeline(
+async function getTransformersPipeline(
   modelId: string,
   onProgress: (event: AiProgressEvent) => void,
 ): Promise<{ generator: TextGeneratorFn; device: 'webgpu' | 'wasm' }> {
@@ -61,7 +89,7 @@ async function getGeneratorPipeline(
     transformers.env.allowLocalModels = false;
     transformers.env.useBrowserCache = true;
 
-    const pipe = await transformers.pipeline('text-generation', modelId, {
+    return transformers.pipeline('text-generation', modelId, {
       device,
       dtype: device === 'webgpu' ? 'q4f16' : 'q4',
       progress_callback: (info: { status?: string; file?: string; progress?: number }) => {
@@ -72,7 +100,6 @@ async function getGeneratorPipeline(
         });
       },
     });
-    return pipe;
   })().catch((err) => {
     cachedPipelinePromise = null;
     throw err;
@@ -82,27 +109,57 @@ async function getGeneratorPipeline(
   return { generator, device };
 }
 
+async function getWebLlmEngine(
+  modelId: string,
+  onProgress: (event: AiProgressEvent) => void,
+): Promise<WebLlmEngine> {
+  const effectiveModel = modelId.includes('-MLC') ? modelId : DEFAULT_WEBLLM_MODEL;
+  if (cachedWebLlmPromise && cachedWebLlmModel === effectiveModel) {
+    return cachedWebLlmPromise;
+  }
+
+  cachedWebLlmModel = effectiveModel;
+  cachedWebLlmPromise = (async () => {
+    const webllm = (await import(/* @vite-ignore */ WEBLLM_CDN_URL)) as WebLlmModule;
+    return webllm.CreateMLCEngine(effectiveModel, {
+      initProgressCallback: (report) => {
+        onProgress({
+          status: report.text ?? 'loading WebLLM',
+          progress:
+            typeof report.progress === 'number'
+              ? Math.round(report.progress * 100)
+              : undefined,
+        });
+      },
+    });
+  })().catch((err) => {
+    cachedWebLlmPromise = null;
+    throw err;
+  });
+
+  return cachedWebLlmPromise;
+}
+
+function buildSourceContext(passages: readonly RetrievedPassage[]): string {
+  return passages
+    .slice(0, 6)
+    .map((p, idx) => `[${idx + 1}] (${p.sourceName}) ${p.title}: ${p.snippet}`)
+    .join('\n\n');
+}
+
 function buildGroundedPrompt(
   query: string,
   passages: readonly RetrievedPassage[],
 ): Array<{ role: 'system' | 'user'; content: string }> {
-  const contextBlocks = passages
-    .slice(0, 5)
-    .map(
-      (p, idx) =>
-        `[${idx + 1}] (${p.sourceName}) ${p.title}: ${p.snippet}`,
-    )
-    .join('\n\n');
-
   return [
     {
       role: 'system',
       content:
-        'You are a concise, factual assistant. Answer the user question using ONLY the numbered sources provided. Cite facts inline using [1], [2], etc. Never invent facts outside the provided sources.',
+        'You are a concise, factual research assistant. Answer ONLY from the numbered sources provided. Organize with a short summary paragraph and bulleted key findings citing facts inline with [1], [2], etc.',
     },
     {
       role: 'user',
-      content: `Question: ${query}\n\nSources:\n${contextBlocks}\n\nProvide a clear summary with inline citations:`,
+      content: `Question: ${query}\n\nSources:\n${buildSourceContext(passages)}\n\nProvide a clear structured summary with inline citations:`,
     },
   ];
 }
@@ -144,13 +201,58 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     }
 
     if (msg.type === 'SYNTHESIZE_AI') {
-      const { generator, device } = await getGeneratorPipeline(msg.modelId, (progress) => {
-        post({ id: msg.id, type: 'AI_PROGRESS', progress });
-      });
+      if (msg.engine === 'webllm') {
+        const device = await pickComputeDevice();
+        if (device !== 'webgpu') {
+          throw new Error('WebLLM structured synthesis requires WebGPU support.');
+        }
+
+        const engine = await getWebLlmEngine(msg.modelId, (progress) => {
+          post({ id: msg.id, type: 'AI_PROGRESS', progress });
+        });
+
+        const completion = await engine.chat.completions.create({
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Synthesize the numbered sources into the requested JSON schema. Cite claims accurately using 1-based citation_indices.',
+            },
+            {
+              role: 'user',
+              content: `Question: ${msg.query}\n\nSources:\n${buildSourceContext(msg.passages)}`,
+            },
+          ],
+          response_format: {
+            type: 'json_object',
+            schema: STRUCTURED_AI_JSON_SCHEMA,
+          },
+          temperature: 0.2,
+          max_tokens: 450,
+        });
+
+        const rawJson = completion.choices?.[0]?.message?.content?.trim() ?? '';
+        const parsed = StructuredAiOutputSchema.parse(JSON.parse(rawJson));
+        post({
+          id: msg.id,
+          type: 'SYNTHESIZE_AI_RESULT',
+          text: parsed.summary,
+          deviceLabel: 'WebLLM WebGPU JSON',
+          structuredJson: parsed,
+        });
+        return;
+      }
+
+      const { generator, device } = await getTransformersPipeline(
+        msg.modelId,
+        (progress) => {
+          post({ id: msg.id, type: 'AI_PROGRESS', progress });
+        },
+      );
 
       const messages = buildGroundedPrompt(msg.query, msg.passages);
       const output = await generator(messages, {
-        max_new_tokens: 240,
+        max_new_tokens: 260,
         temperature: 0.2,
         do_sample: false,
       });
@@ -159,7 +261,12 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       if (!text) {
         throw new Error('Local AI model returned an empty response.');
       }
-      post({ id: msg.id, type: 'SYNTHESIZE_AI_RESULT', text, device });
+      post({
+        id: msg.id,
+        type: 'SYNTHESIZE_AI_RESULT',
+        text,
+        deviceLabel: `Transformers.js ${device.toUpperCase()}`,
+      });
     }
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Worker task failed';

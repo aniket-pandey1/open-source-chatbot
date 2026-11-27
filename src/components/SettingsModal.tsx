@@ -1,9 +1,16 @@
 import { Cpu, Database, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  CATEGORY_LABELS,
+  SOURCE_CATALOG,
+  SOURCE_PRESETS,
+} from '../adapters/registry';
+import { detectChromeBuiltInAi } from '../engine/chromeAi';
 import { ALL_SOURCE_IDS, clearAllCache, getCacheCount } from '../storage/db';
-import { SOURCE_CATALOG, SOURCE_PRESETS } from '../adapters/registry';
 import type {
+  AiEnginePreference,
   RoutingMode,
+  SourceCategory,
   SourceId,
   SynthesisMode,
   ThemePreference,
@@ -21,18 +28,29 @@ interface SettingsModalProps {
 const AI_MODEL_OPTIONS: ReadonlyArray<{
   readonly id: string;
   readonly label: string;
-  readonly note: string;
 }> = [
   {
     id: 'HuggingFaceTB/SmolLM2-135M-Instruct',
-    label: 'SmolLM2-135M Instruct (Fastest)',
-    note: 'Lightweight quantized ONNX weights cached in browser storage on first use.',
+    label: 'SmolLM2-135M Instruct (Transformers.js · Fastest)',
   },
   {
     id: 'HuggingFaceTB/SmolLM2-360M-Instruct',
-    label: 'SmolLM2-360M Instruct (Higher Quality)',
-    note: 'Richer local synthesis; recommended when WebGPU is available.',
+    label: 'SmolLM2-360M Instruct (Transformers.js · Balanced)',
   },
+  {
+    id: 'Llama-3.2-1B-Instruct-q4f16_1-MLC',
+    label: 'Llama-3.2-1B Instruct (WebLLM WebGPU JSON)',
+  },
+];
+
+const AI_ENGINE_OPTIONS: ReadonlyArray<{
+  readonly id: AiEnginePreference;
+  readonly label: string;
+}> = [
+  { id: 'auto', label: 'Auto (Chrome AI if ready → Transformers.js)' },
+  { id: 'webllm', label: 'WebLLM Structured JSON Schema (WebGPU)' },
+  { id: 'transformers', label: 'Transformers.js (WebGPU / WASM)' },
+  { id: 'chrome', label: 'Chrome Built-in AI (Gemini Nano)' },
 ];
 
 export function SettingsModal({
@@ -43,12 +61,14 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const [cacheCount, setCacheCount] = useState<number>(0);
   const [webGpuReady, setWebGpuReady] = useState<boolean | null>(null);
+  const [chromeAiReady, setChromeAiReady] = useState<boolean | null>(null);
   const [cacheClearedMsg, setCacheClearedMsg] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     void getCacheCount().then(setCacheCount);
     void detectWebGpuSupport().then(setWebGpuReady);
+    void detectChromeBuiltInAi().then(setChromeAiReady);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -56,6 +76,17 @@ export function SettingsModal({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
+
+  const sourcesByCategory = useMemo(() => {
+    const groups = new Map<SourceCategory, SourceId[]>();
+    for (const id of ALL_SOURCE_IDS) {
+      const cat = SOURCE_CATALOG[id].category;
+      const list = groups.get(cat) ?? [];
+      list.push(id);
+      groups.set(cat, list);
+    }
+    return Array.from(groups.entries());
+  }, []);
 
   if (!open) return null;
 
@@ -85,7 +116,7 @@ export function SettingsModal({
       aria-modal="true"
       aria-labelledby="settings-modal-title"
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-[#363636] dark:bg-[#212121]">
+      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-[#363636] dark:bg-[#212121]">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-[#333]">
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="h-5 w-5 text-sky-700 dark:text-sky-400" aria-hidden="true" />
@@ -109,7 +140,7 @@ export function SettingsModal({
         <div className="flex-1 space-y-6 overflow-y-auto p-5">
           {/* Presets & Source Toggles */}
           <section aria-labelledby="sources-heading">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3
                 id="sources-heading"
                 className="text-sm font-semibold text-slate-900 dark:text-slate-100"
@@ -130,47 +161,56 @@ export function SettingsModal({
               </div>
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-2">
-              {ALL_SOURCE_IDS.map((id) => {
-                const meta = SOURCE_CATALOG[id];
-                const checked = settings.enabledSources.includes(id);
-                return (
-                  <label
-                    key={id}
-                    className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition ${
-                      checked
-                        ? 'border-sky-300 bg-sky-50/60 dark:border-sky-800 dark:bg-sky-950/30'
-                        : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950/40'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleSource(id)}
-                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-600"
-                    />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                          {meta.name}
-                        </span>
-                        <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                          {meta.license}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                        {meta.description}
-                      </p>
-                    </div>
-                  </label>
-                );
-              })}
+            <div className="space-y-4">
+              {sourcesByCategory.map(([category, ids]) => (
+                <div key={category}>
+                  <h4 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-[#9c9c9c]">
+                    {CATEGORY_LABELS[category]}
+                  </h4>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {ids.map((id) => {
+                      const meta = SOURCE_CATALOG[id];
+                      const checked = settings.enabledSources.includes(id);
+                      return (
+                        <label
+                          key={id}
+                          className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 transition ${
+                            checked
+                              ? 'border-sky-300 bg-sky-50/60 dark:border-sky-800 dark:bg-sky-950/30'
+                              : 'border-slate-200 bg-white dark:border-[#333] dark:bg-[#1a1a1a]'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleSource(id)}
+                            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-600"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                                {meta.name}
+                              </span>
+                              <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-[#2d2d2d] dark:text-slate-300">
+                                {meta.license}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
+                              {meta.description}
+                            </p>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           </section>
 
           {/* Routing & Synthesis */}
           <section className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+            <div className="rounded-xl border border-slate-200 p-3.5 dark:border-[#343434]">
               <h3 className="mb-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
                 Query Routing Mode
               </h3>
@@ -208,32 +248,39 @@ export function SettingsModal({
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
-              <div className="mb-2 flex items-center justify-between">
+            <div className="rounded-xl border border-slate-200 p-3.5 dark:border-[#343434]">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Synthesis Mode
                 </h3>
-                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                  <Cpu className="h-3 w-3" aria-hidden="true" />
-                  {webGpuReady === null
-                    ? 'Checking WebGPU…'
-                    : webGpuReady
-                      ? 'WebGPU Ready'
-                      : 'WASM Fallback'}
-                </span>
+                <div className="flex items-center gap-1">
+                  {chromeAiReady && (
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      Chrome AI Ready
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-[#2d2d2d] dark:text-slate-300">
+                    <Cpu className="h-3 w-3" aria-hidden="true" />
+                    {webGpuReady === null
+                      ? 'Checking…'
+                      : webGpuReady
+                        ? 'WebGPU Ready'
+                        : 'WASM'}
+                  </span>
+                </div>
               </div>
               <div className="space-y-2 text-xs">
                 {(
                   [
                     {
                       value: 'extractive',
-                      label: 'Tier 1: Fast Extractive (Instant)',
-                      desc: 'BM25 passage ranking with zero model downloads.',
+                      label: 'Tier 1: Fast Structured Extractive',
+                      desc: 'NLP sentence clustering + comparison tables, zero model downloads.',
                     },
                     {
                       value: 'ai',
-                      label: 'Tier 2: In-Browser AI (WebGPU / WASM)',
-                      desc: 'Local grounded RAG synthesis via Transformers.js; auto-falls back to Tier 1 on failure.',
+                      label: 'Tier 2: In-Browser AI Synthesis',
+                      desc: 'Uses Chrome AI, WebLLM JSON Schema, or Transformers.js locally.',
                     },
                   ] as ReadonlyArray<{ value: SynthesisMode; label: string; desc: string }>
                 ).map((opt) => (
@@ -256,25 +303,53 @@ export function SettingsModal({
               </div>
 
               {settings.synthesisMode === 'ai' && (
-                <div className="mt-3 border-t border-slate-100 pt-2.5 dark:border-slate-800">
-                  <label
-                    htmlFor="ai-model-select"
-                    className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-                  >
-                    Quantized Local Model
-                  </label>
-                  <select
-                    id="ai-model-select"
-                    value={settings.aiModelId}
-                    onChange={(e) => onChange({ ...settings, aiModelId: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                  >
-                    {AI_MODEL_OPTIONS.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </select>
+                <div className="mt-3 space-y-2 border-t border-slate-100 pt-2.5 dark:border-[#343434]">
+                  <div>
+                    <label
+                      htmlFor="ai-engine-select"
+                      className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    >
+                      Local AI Runtime
+                    </label>
+                    <select
+                      id="ai-engine-select"
+                      value={settings.aiEngine}
+                      onChange={(e) =>
+                        onChange({
+                          ...settings,
+                          aiEngine: e.target.value as AiEnginePreference,
+                        })
+                      }
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-[#444] dark:bg-[#2a2a2a] dark:text-slate-100"
+                    >
+                      {AI_ENGINE_OPTIONS.map((eng) => (
+                        <option key={eng.id} value={eng.id}>
+                          {eng.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="ai-model-select"
+                      className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    >
+                      Quantized Local Model
+                    </label>
+                    <select
+                      id="ai-model-select"
+                      value={settings.aiModelId}
+                      onChange={(e) => onChange({ ...settings, aiModelId: e.target.value })}
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-[#444] dark:bg-[#2a2a2a] dark:text-slate-100"
+                    >
+                      {AI_MODEL_OPTIONS.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               )}
             </div>
@@ -282,7 +357,7 @@ export function SettingsModal({
 
           {/* Timeouts, Cache & Theme */}
           <section className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+            <div className="rounded-xl border border-slate-200 p-3.5 dark:border-[#343434]">
               <label
                 htmlFor="timeout-range"
                 className="flex items-center justify-between text-xs font-semibold text-slate-900 dark:text-slate-100"
@@ -306,7 +381,7 @@ export function SettingsModal({
               />
             </div>
 
-            <div className="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+            <div className="rounded-xl border border-slate-200 p-3.5 dark:border-[#343434]">
               <div className="flex items-center justify-between text-xs font-semibold text-slate-900 dark:text-slate-100">
                 <span className="inline-flex items-center gap-1">
                   <Database className="h-3.5 w-3.5" aria-hidden="true" />
@@ -321,7 +396,7 @@ export function SettingsModal({
                   onChange={(e) =>
                     onChange({ ...settings, cacheTtlMs: Number(e.target.value) })
                   }
-                  className="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
+                  className="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs dark:border-[#444] dark:bg-[#2a2a2a]"
                 >
                   <option value={0}>Off</option>
                   <option value={5 * 60 * 1000}>5 min</option>
@@ -331,7 +406,7 @@ export function SettingsModal({
                 <button
                   type="button"
                   onClick={handleClearCache}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-[#444] dark:text-slate-200 dark:hover:bg-[#333]"
                 >
                   <RefreshCw className="h-3 w-3" aria-hidden="true" />
                   {cacheClearedMsg ? 'Cleared' : 'Clear'}
@@ -339,7 +414,7 @@ export function SettingsModal({
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+            <div className="rounded-xl border border-slate-200 p-3.5 dark:border-[#343434]">
               <label
                 htmlFor="theme-select"
                 className="block text-xs font-semibold text-slate-900 dark:text-slate-100"
@@ -355,7 +430,7 @@ export function SettingsModal({
                     theme: e.target.value as ThemePreference,
                   })
                 }
-                className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+                className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-[#444] dark:bg-[#2a2a2a]"
               >
                 <option value="system">System Default</option>
                 <option value="light">Light Mode</option>

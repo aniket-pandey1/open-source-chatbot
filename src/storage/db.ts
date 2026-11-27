@@ -1,7 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { ChatThread, RetrievedPassage, SourceId, UserSettings } from '../types/knowledge';
 
-export const ALL_SOURCE_IDS: readonly SourceId[] = [
+export const CORE_SOURCE_IDS: readonly SourceId[] = [
   'wikipedia',
   'wikidata',
   'wikivoyage',
@@ -13,12 +13,35 @@ export const ALL_SOURCE_IDS: readonly SourceId[] = [
   'arxiv',
 ];
 
+export const ALL_SOURCE_IDS: readonly SourceId[] = [
+  'wikipedia',
+  'wikidata',
+  'wikivoyage',
+  'wikisource',
+  'wiktionary',
+  'wikiquote',
+  'wikibooks',
+  'wikinews',
+  'openalex',
+  'crossref',
+  'arxiv',
+  'openlibrary',
+  'gutendex',
+  'stackexchange',
+  'hackernews',
+  'dictionary',
+  'openmeteo',
+  'worldbank',
+  'spaceflight',
+];
+
 export const DEFAULT_AI_MODEL_ID = 'HuggingFaceTB/SmolLM2-135M-Instruct';
 
 export const DEFAULT_SETTINGS: UserSettings = {
   enabledSources: [...ALL_SOURCE_IDS],
   routingMode: 'auto',
   synthesisMode: 'extractive',
+  aiEngine: 'auto',
   aiModelId: DEFAULT_AI_MODEL_ID,
   timeoutMs: 5000,
   cacheTtlMs: 15 * 60 * 1000,
@@ -55,7 +78,6 @@ const DB_NAME = 'open-source-chatbot-db';
 const DB_VERSION = 1;
 const SETTINGS_KEY = 'user-settings';
 
-// In-memory fallback for environments where IndexedDB is unavailable
 const memoryThreads = new Map<string, ChatThread>();
 const memoryCache = new Map<string, CachedQueryRecord>();
 let memorySettings: UserSettings = { ...DEFAULT_SETTINGS };
@@ -228,13 +250,15 @@ export async function getSettings(): Promise<UserSettings> {
   if (!saved) {
     return { ...DEFAULT_SETTINGS };
   }
+  const validSourceSet = new Set<SourceId>(ALL_SOURCE_IDS);
+  const cleanedSources = (saved.enabledSources ?? []).filter((id) =>
+    validSourceSet.has(id),
+  );
   return {
     ...DEFAULT_SETTINGS,
     ...saved,
     enabledSources:
-      saved.enabledSources && saved.enabledSources.length > 0
-        ? saved.enabledSources
-        : [...DEFAULT_SETTINGS.enabledSources],
+      cleanedSources.length > 0 ? cleanedSources : [...DEFAULT_SETTINGS.enabledSources],
   };
 }
 
