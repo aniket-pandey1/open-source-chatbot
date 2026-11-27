@@ -85,8 +85,8 @@ export function SettingsModal({
       aria-modal="true"
       aria-labelledby="settings-modal-title"
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-[#363636] dark:bg-[#212121]">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-[#333]">
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="h-5 w-5 text-sky-700 dark:text-sky-400" aria-hidden="true" />
             <h2
@@ -365,11 +365,11 @@ export function SettingsModal({
           </section>
         </div>
 
-        <div className="flex justify-end border-t border-slate-200 px-5 py-3 dark:border-slate-800">
+        <div className="flex justify-end border-t border-slate-200 px-5 py-3 dark:border-[#333]">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800 focus-visible:outline-2 focus-visible:outline-sky-600 dark:bg-sky-600 dark:hover:bg-sky-500"
+            className="rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-sky-600 dark:bg-[#ececec] dark:text-[#171717] dark:hover:bg-white"
           >
             Done
           </button>

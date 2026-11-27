@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseArxivAtomXml } from '../arxivParser';
 import { rankAndDeduplicatePassages } from '../bm25';
+import { buildFollowUpSuggestions } from '../followups';
 import {
   exportThreadAsJson,
   exportThreadAsMarkdown,
@@ -83,6 +84,12 @@ describe('classifyAndRoute', () => {
     const decision = classifyAndRoute('Define ephemeral', ['dictionary', 'wikipedia', 'wikidata'], 'all_enabled');
     expect(decision.selectedSources).toHaveLength(3);
     expect(decision.selectedSources[0]).toBe('dictionary');
+
+    const allNine = classifyAndRoute('Ada Lovelace', [...allSources], 'all_enabled');
+    expect(allNine.selectedSources).toHaveLength(9);
+
+    const singleOnly = classifyAndRoute('Ada Lovelace', ['arxiv'], 'all_enabled');
+    expect(singleOnly.selectedSources).toEqual(['arxiv']);
   });
 });
 
@@ -257,5 +264,31 @@ describe('synthesizer', () => {
     expect(res.citations).toHaveLength(0);
     expect(res.content).toContain('rate limit');
     expect(res.content).toContain('timed out');
+  });
+
+  it('generates contextual follow-up chips from intent and passages', () => {
+    const chips = buildFollowUpSuggestions('Tell me about Ada Lovelace', 'general', [
+      {
+        id: 'w1',
+        sourceId: 'wikipedia',
+        sourceName: 'Wikipedia',
+        title: 'Ada Lovelace',
+        snippet: 'Mathematician',
+        url: 'https://en.wikipedia.org/wiki/Ada_Lovelace',
+        license: 'CC BY-SA 4.0',
+      },
+      {
+        id: 'w2',
+        sourceId: 'wikipedia',
+        sourceName: 'Wikipedia',
+        title: 'Analytical Engine',
+        snippet: 'Mechanical computer',
+        url: 'https://en.wikipedia.org/wiki/Analytical_Engine',
+        license: 'CC BY-SA 4.0',
+      },
+    ]);
+    expect(chips.length).toBeGreaterThan(0);
+    expect(chips.length).toBeLessThanOrEqual(3);
+    expect(chips.some((c) => c.includes('Analytical Engine'))).toBe(true);
   });
 });

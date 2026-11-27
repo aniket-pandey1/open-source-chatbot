@@ -26,6 +26,7 @@ import {
 export interface PipelineCallbacks {
   readonly onStageChange?: (stage: string) => void;
   readonly onAiProgress?: (event: AiProgressEvent) => void;
+  readonly bypassCache?: boolean;
 }
 
 export interface PipelineResult {
@@ -36,6 +37,7 @@ async function fetchFromSource(
   sourceId: SourceId,
   searchQuery: string,
   settings: UserSettings,
+  bypassCache: boolean,
   signal?: AbortSignal,
 ): Promise<{ passages: readonly RetrievedPassage[]; status: SourceFetchStatus }> {
   const adapter = ADAPTERS[sourceId];
@@ -43,18 +45,20 @@ async function fetchFromSource(
   const startedAt = performance.now();
 
   try {
-    const cached = await getCachedPassages(sourceId, searchQuery);
-    if (cached !== null) {
-      return {
-        passages: cached,
-        status: {
-          sourceId,
-          sourceName,
-          status: cached.length > 0 ? 'cached' : 'empty',
-          latencyMs: Math.round(performance.now() - startedAt),
-          resultCount: cached.length,
-        },
-      };
+    if (!bypassCache) {
+      const cached = await getCachedPassages(sourceId, searchQuery);
+      if (cached !== null) {
+        return {
+          passages: cached,
+          status: {
+            sourceId,
+            sourceName,
+            status: cached.length > 0 ? 'cached' : 'empty',
+            latencyMs: Math.round(performance.now() - startedAt),
+            resultCount: cached.length,
+          },
+        };
+      }
     }
 
     const passages = await adapter.search(searchQuery, {
@@ -158,7 +162,13 @@ export async function executeChatTurn(
 
   const settled = await Promise.allSettled(
     routing.selectedSources.map((sourceId) =>
-      fetchFromSource(sourceId, normalized.searchQuery, settings, signal),
+      fetchFromSource(
+        sourceId,
+        normalized.searchQuery,
+        settings,
+        Boolean(callbacks.bypassCache),
+        signal,
+      ),
     ),
   );
 
@@ -185,6 +195,7 @@ export async function executeChatTurn(
       'wikipedia',
       normalized.searchQuery,
       settings,
+      Boolean(callbacks.bypassCache),
       signal,
     );
     collectedPassages.push(...fallbackRes.passages);
